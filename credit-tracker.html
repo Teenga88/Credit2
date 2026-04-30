@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Credit Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Sarabun:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --surface2: #1c1c27;
+    --border: #2a2a3d;
+    --accent: #00e5a0;
+    --loss: #ff3b5c;
+    --warn: #ffb800;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sarabun', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px 32px;
+    width: 100%;
+    max-width: 420px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* ambient glow bg */
+  .card::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(0,229,160,0.07) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  /* TOP LABEL */
+  .top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .top-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+
+  .reset-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+    letter-spacing: 0.08em;
+  }
+
+  /* DOTS */
+  .dots-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .dot-wrap {
+    position: relative;
+    cursor: pointer;
+  }
+
+  .dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+
+  .dot.filled {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow:
+      0 0 8px rgba(0,229,160,0.6),
+      0 0 20px rgba(0,229,160,0.25),
+      0 0 40px rgba(0,229,160,0.1);
+    transform: scale(1.08);
+  }
+
+  .dot.filled.pulse {
+    animation: pulse-dot 0.4s ease-out;
+  }
+
+  @keyframes pulse-dot {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.35); }
+    100% { transform: scale(1.08); }
+  }
+
+  .dot-num {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--border);
+    transition: color 0.25s;
+  }
+
+  .dot-wrap.filled-wrap .dot-num {
+    color: var(--accent);
+  }
+
+  .dot-divider {
+    width: 24px;
+    height: 1px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .credit-count {
+    margin-left: auto;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 36px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    transition: all 0.2s;
+  }
+
+  .credit-count.zero { color: var(--muted); }
+  .credit-count.warn { color: var(--warn); }
+
+  /* STATUS LINE */
+  .status-line {
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+    animation: blink 2s ease-in-out infinite;
+  }
+
+  .status-dot.inactive { background: var(--muted); animation: none; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .status-text {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    flex: 1;
+  }
+
+  .status-text span { color: var(--accent); }
+  .status-text.warn span { color: var(--warn); }
+  .status-text.danger span { color: var(--loss); }
+
+  /* CONTROLS */
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 20px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s;
+    background: var(--surface2);
+    color: var(--muted);
+  }
+
+  .btn:hover { color: var(--text); border-color: var(--muted); }
+
+  .btn-add {
+    background: rgba(0,229,160,0.08);
+    border-color: rgba(0,229,160,0.3);
+    color: var(--accent);
+  }
+
+  .btn-add:hover {
+    background: rgba(0,229,160,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .btn-remove {
+    background: rgba(255,59,92,0.06);
+    border-color: rgba(255,59,92,0.2);
+    color: var(--loss);
+    flex: 0.5;
+  }
+
+  .btn-remove:hover {
+    background: rgba(255,59,92,0.12);
+    border-color: var(--loss);
+  }
+
+  .btn-reset {
+    flex: 0.5;
+  }
+
+  /* RULES MINI */
+  .rules-mini {
+    margin-top: 16px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .rule-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .rule-label {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .rule-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  /* TODAY STATUS */
+  .today-section {
+    margin-top: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+
+  .today-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    margin-bottom: 10px;
+  }
+
+  .today-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .today-trades {
+    display: flex;
+    gap: 6px;
+  }
+
+  .trade-slot {
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    font-family: 'IBM Plex Mono', monospace;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+  }
+
+  .trade-slot.win {
+    background: rgba(0,229,160,0.1);
+    border-color: rgba(0,229,160,0.4);
+    color: var(--accent);
+  }
+
+  .trade-slot.loss {
+    background: rgba(255,59,92,0.1);
+    border-color: rgba(255,59,92,0.4);
+    color: var(--loss);
+  }
+
+  .trade-slot.credit-slot {
+    border-style: dashed;
+    opacity: 0.5;
+  }
+
+  .trade-slot.credit-slot.win, .trade-slot.credit-slot.loss {
+    opacity: 1;
+  }
+
+  .today-credit-earn {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: right;
+  }
+
+  .today-credit-earn span {
+    display: block;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-top: 2px;
+  }
+
+  .warn-banner {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: rgba(255,59,92,0.08);
+    border: 1px solid rgba(255,59,92,0.25);
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    color: var(--loss);
+    text-align: center;
+    letter-spacing: 0.05em;
+    display: none;
+  }
+
+  .warn-banner.show { display: block; }
+
+  /* SLOT CYCLE: empty -> win -> loss -> empty */
+</style>
+</head>
+<body>
+
+<div class="card">
+
+  <!-- TOP -->
+  <div class="top-row">
+    <div class="top-label">Credit สะสม</div>
+    <div class="reset-badge">🔄 รีเซ็ตจันทร์</div>
+  </div>
+
+  <!-- DOTS + COUNT -->
+  <div class="dots-row">
+    <div class="dot-wrap" onclick="toggleDot(0)" id="wrap-0">
+      <div class="dot" id="dot-0"></div>
+      <div class="dot-num">1</div>
+    </div>
+    <div class="dot-divider"></div>
+    <div class="dot-wrap" onclick="toggleDot(1)" id="wrap-1">
+      <div class="dot" id="dot-1"></div>
+      <div class="dot-num">2</div>
+    </div>
+    <div class="dot-divider"></div>
+    <div class="dot-wrap" onclick="toggleDot(2)" id="wrap-2">
+      <div class="dot" id="dot-2"></div>
+      <div class="dot-num">3</div>
+    </div>
+    <div class="credit-count zero" id="credit-num">0</div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="btn btn-add" onclick="addCredit()">+ เพิ่ม Credit</button>
+    <button class="btn btn-remove" onclick="removeCredit()">−</button>
+    <button class="btn btn-reset" onclick="resetCredit()">Reset</button>
+  </div>
+
+  <!-- STATUS -->
+  <div class="status-line">
+    <div class="status-dot inactive" id="status-dot"></div>
+    <div class="status-text" id="status-text">ไม่มีเครดิต — เทรดวันนี้แล้วรับเครดิตพรุ่งนี้</div>
+  </div>
+
+  <!-- TODAY SECTION -->
+  <div class="today-section">
+    <div class="today-label">วันนี้ — กดเพื่อบันทึก W/L</div>
+    <div class="today-row">
+      <div class="today-trades" id="trade-slots"></div>
+      <div class="today-credit-earn">
+        เครดิตพรุ่งนี้
+        <span id="earn-num">+0</span>
+      </div>
+    </div>
+    <div class="warn-banner" id="warn-banner">
+      🛑 เสีย 2 ไม้ติดกัน — หยุดเทรดวันนี้!
+    </div>
+  </div>
+
+  <!-- RULES MINI -->
+  <div class="rules-mini">
+    <div class="rule-item">
+      <span class="rule-label">0 ไม้/วัน</span>
+      <span class="rule-val">+2 💳</span>
+    </div>
+    <div class="rule-item">
+      <span class="rule-label">1 ไม้/วัน</span>
+      <span class="rule-val">+1 💳</span>
+    </div>
+    <div class="rule-item">
+      <span class="rule-label">Max/วัน</span>
+      <span class="rule-val">3+2💳</span>
+    </div>
+    <div class="rule-item">
+      <span class="rule-label">เพดาน</span>
+      <span class="rule-val">3 💳</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== STATE =====
+const KEY_CREDIT = 'ct_credit';
+const KEY_TRADES = 'ct_today';
+const KEY_DATE   = 'ct_date';
+
+let credit = parseInt(localStorage.getItem(KEY_CREDIT) || '0');
+
+// reset today's trades if new day
+const today = new Date().toISOString().split('T')[0];
+const savedDate = localStorage.getItem(KEY_DATE);
+if (savedDate !== today) {
+  localStorage.setItem(KEY_DATE, today);
+  localStorage.setItem(KEY_TRADES, JSON.stringify([]));
+}
+
+// trades: array of 'W' | 'L' | null (5 slots: 3 normal + 2 credit)
+let todayTrades = JSON.parse(localStorage.getItem(KEY_TRADES) || '[]');
+
+function save() {
+  localStorage.setItem(KEY_CREDIT, credit);
+  localStorage.setItem(KEY_TRADES, JSON.stringify(todayTrades));
+}
+
+// ===== CREDIT DOTS =====
+function renderDots() {
+  for (let i = 0; i < 3; i++) {
+    const dot = document.getElementById('dot-'+i);
+    const wrap = document.getElementById('wrap-'+i);
+    if (i < credit) {
+      dot.classList.add('filled');
+      wrap.classList.add('filled-wrap');
+    } else {
+      dot.classList.remove('filled');
+      wrap.classList.remove('filled-wrap');
+    }
+  }
+  const numEl = document.getElementById('credit-num');
+  numEl.textContent = credit;
+  numEl.className = 'credit-count' + (credit === 0 ? ' zero' : credit === 3 ? ' warn' : '');
+
+  // status
+  const sdot = document.getElementById('status-dot');
+  const stxt = document.getElementById('status-text');
+  if (credit === 0) {
+    sdot.className = 'status-dot inactive';
+    stxt.innerHTML = 'ไม่มีเครดิต — เทรดวันนี้แล้วรับเครดิตพรุ่งนี้';
+    stxt.className = 'status-text';
+  } else if (credit === 3) {
+    sdot.className = 'status-dot';
+    stxt.innerHTML = `เต็มเพดานแล้ว! ใช้ได้ <span>+2 ไม้พิเศษ</span>วันนี้`;
+    stxt.className = 'status-text warn';
+  } else {
+    sdot.className = 'status-dot';
+    const extra = Math.min(credit, 2);
+    stxt.innerHTML = `ใช้ได้ <span>+${extra} ไม้พิเศษ</span> วันนี้`;
+    stxt.className = 'status-text';
+  }
+}
+
+function toggleDot(i) {
+  // clicking dot sets credit to i+1 if not filled, or i if filled
+  if (i < credit) {
+    credit = i;
+  } else {
+    credit = i + 1;
+  }
+  credit = Math.max(0, Math.min(3, credit));
+  save();
+  renderDots();
+
+  // pulse animation
+  for (let j = 0; j < credit; j++) {
+    const d = document.getElementById('dot-'+j);
+    d.classList.remove('pulse');
+    void d.offsetWidth;
+    d.classList.add('pulse');
+  }
+}
+
+function addCredit() {
+  if (credit >= 3) return;
+  credit++;
+  save();
+  renderDots();
+  const d = document.getElementById('dot-'+(credit-1));
+  d.classList.remove('pulse');
+  void d.offsetWidth;
+  d.classList.add('pulse');
+}
+
+function removeCredit() {
+  if (credit <= 0) return;
+  credit--;
+  save();
+  renderDots();
+}
+
+function resetCredit() {
+  if (!confirm('รีเซ็ต credit เป็น 0?')) return;
+  credit = 0;
+  save();
+  renderDots();
+}
+
+// ===== TODAY TRADES =====
+function renderSlots() {
+  const maxSlots = 3 + Math.min(credit, 2);
+  const container = document.getElementById('trade-slots');
+  container.innerHTML = '';
+
+  // ensure array length
+  while (todayTrades.length < 5) todayTrades.push(null);
+
+  for (let i = 0; i < 5; i++) {
+    const slot = document.createElement('div');
+    const isCredit = i >= 3;
+    const val = todayTrades[i]; // null | 'W' | 'L'
+    const active = i < maxSlots;
+
+    slot.className = 'trade-slot' +
+      (isCredit ? ' credit-slot' : '') +
+      (val === 'W' ? ' win' : val === 'L' ? ' loss' : '');
+
+    if (!active) {
+      slot.style.opacity = '0.2';
+      slot.style.cursor = 'default';
+      slot.textContent = isCredit ? '💳' : (i+1);
+    } else {
+      slot.textContent = val === 'W' ? 'W' : val === 'L' ? 'L' : (i+1);
+      slot.onclick = () => cycleSlot(i);
+    }
+
+    container.appendChild(slot);
+  }
+
+  // calc credit earned tomorrow
+  const filled = todayTrades.filter(v => v !== null);
+  const tradeCount = filled.length;
+  let earn = 0;
+  if (tradeCount === 0) earn = 2;
+  else if (tradeCount === 1) earn = 1;
+  else earn = 0;
+
+  // check if lost 2+ → clear credit earn
+  const losses = filled.filter(v => v === 'L');
+  const consecLoss = getConsecLoss();
+  if (losses.length >= 2 && consecLoss >= 2) earn = 0;
+
+  document.getElementById('earn-num').textContent = '+' + Math.min(earn, 3 - credit);
+
+  // warn banner
+  const banner = document.getElementById('warn-banner');
+  banner.className = 'warn-banner' + (consecLoss >= 2 ? ' show' : '');
+}
+
+function cycleSlot(i) {
+  const cur = todayTrades[i];
+  if (cur === null) todayTrades[i] = 'W';
+  else if (cur === 'W') todayTrades[i] = 'L';
+  else todayTrades[i] = null;
+  save();
+  renderSlots();
+}
+
+function getConsecLoss() {
+  const filled = todayTrades.filter(v => v !== null);
+  let count = 0;
+  for (let i = filled.length - 1; i >= 0; i--) {
+    if (filled[i] === 'L') count++;
+    else break;
+  }
+  return count;
+}
+
+// ===== INIT =====
+renderDots();
+renderSlots();
+</script>
+</body>
+</html>
